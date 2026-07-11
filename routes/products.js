@@ -1,7 +1,43 @@
 const express = require('express');
 const router = express.Router();
+const multer = require('multer');
 const Product = require('../models/Product');
 const { requireAdmin } = require('../middleware/auth');
+const cloudinary = require('../config/cloudinary');
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Only image files are allowed.'));
+  },
+});
+
+// POST /api/products/upload-image — admin: upload a product photo, returns the hosted URL
+router.post('/upload-image', requireAdmin, upload.single('image'), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: 'No image file received.' });
+  }
+
+  try {
+    const uploadResult = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        { folder: 'abbea-skins' },
+        (err, result) => (err ? reject(err) : resolve(result))
+      );
+      stream.end(req.file.buffer);
+    });
+
+    res.json({ url: uploadResult.secure_url });
+  } catch (err) {
+    res.status(500).json({
+      message:
+        'Image upload failed. Make sure Cloudinary is configured in the backend environment variables.',
+      error: err.message,
+    });
+  }
+});
 
 // GET /api/products — public storefront listing
 router.get('/', async (req, res) => {
