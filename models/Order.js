@@ -51,6 +51,8 @@ const orderSchema = new mongoose.Schema(
       enum: ['processing', 'shipped', 'delivered', 'cancelled'],
       default: 'processing',
     },
+
+    ownerNotified: { type: Boolean, default: false }, // WhatsApp alert sent to the owner
   },
   { timestamps: true }
 );

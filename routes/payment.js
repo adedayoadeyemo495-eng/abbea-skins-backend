@@ -6,6 +6,7 @@ const Product = require('../models/Product');
 const { getPaystackKeys } = require('../config/paystack');
 const { getDeliveryFee } = require('../config/delivery');
 const { getBankAccount } = require('../config/bankAccounts');
+const { notifyOwnerWhatsApp } = require('../config/whatsapp');
 const { attachCustomerIfPresent } = require('../middleware/customerAuth');
 
 function generateOrderNumber() {
@@ -51,6 +52,19 @@ async function buildOrderItemsAndTotal({ items, currency, deliveryAddress }) {
   return { orderItems, subtotal, deliveryFee, total: subtotal + deliveryFee };
 }
 
+function formatOrderMessage(order, statusLine) {
+  const currencySymbol = order.currency === 'NGN' ? '₦' : 'R';
+  const itemLines = order.items.map((i) => `• ${i.name} × ${i.quantity}`).join('\n');
+  return (
+    `🛍️ Abbéa Skins — ${statusLine}\n\n` +
+    `Order: ${order.orderNumber}\n` +
+    `Customer: ${order.customer.name} (${order.customer.phone})\n` +
+    `${itemLines}\n` +
+    `Total: ${currencySymbol}${Number(order.total).toLocaleString()}\n` +
+    `Delivery: ${order.deliveryAddress.country}`
+  );
+}
+
 // POST /api/payment/bank-transfer — creates an order awaiting manual payment confirmation
 router.post('/bank-transfer', attachCustomerIfPresent, async (req, res) => {
   try {
@@ -81,6 +95,9 @@ router.post('/bank-transfer', attachCustomerIfPresent, async (req, res) => {
     });
 
     const bankDetails = getBankAccount(deliveryAddress.country);
+
+    notifyOwnerWhatsApp(formatOrderMessage(order, 'New order (awaiting bank transfer)'));
+
     res.status(201).json({ order, bankDetails });
   } catch (err) {
     res.status(400).json({ message: err.message || 'Could not place order.' });
@@ -194,6 +211,12 @@ router.get('/verify/:tx_ref', async (req, res) => {
           $inc: { stock: -item.quantity },
         });
       }
+
+      if (!order.ownerNotified) {
+        order.ownerNotified = true;
+        await order.save();
+        notifyOwnerWhatsApp(formatOrderMessage(order, 'Payment received ✅'));
+      }
     } else {
       order.paymentStatus = 'failed';
       await order.save();
@@ -247,6 +270,12 @@ router.post(
           await Product.findByIdAndUpdate(item.product, {
             $inc: { stock: -item.quantity },
           });
+        }
+
+        if (!order.ownerNotified) {
+          order.ownerNotified = true;
+          await order.save();
+          notifyOwnerWhatsApp(formatOrderMessage(order, 'Payment received ✅'));
         }
       }
       res.status(200).end();
