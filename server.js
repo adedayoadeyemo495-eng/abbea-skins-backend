@@ -14,9 +14,28 @@ const app = express();
 
 connectDB();
 
+// Accept the real domain with or without "www.", plus the Render frontend
+// URL as a fallback — a single exact-match FRONTEND_URL is too brittle,
+// since hosts commonly serve both www and non-www as separate origins.
+const configuredUrl = (process.env.FRONTEND_URL || '').replace(/\/$/, '');
+const allowedOrigins = new Set(
+  [
+    configuredUrl,
+    configuredUrl.replace('https://', 'https://www.'),
+    configuredUrl.replace('https://www.', 'https://'),
+    'https://abbea-skins-frontend.onrender.com',
+  ].filter(Boolean)
+);
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || '*',
+    origin: (origin, callback) => {
+      // No origin (e.g. Postman, curl, server-to-server) or an allowed one — let it through.
+      if (!origin || !configuredUrl || configuredUrl === '*' || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      callback(new Error('Not allowed by CORS'));
+    },
   })
 );
 app.use(express.json());

@@ -13,9 +13,9 @@ const BANK_ACCOUNTS = {
   },
   Nigeria: {
     currency: 'NGN',
-    bankName: 'REPLACE_WITH_BANK_NAME', // e.g. "GTBank"
-    accountName: 'REPLACE_WITH_ACCOUNT_NAME',
-    accountNumber: 'REPLACE_WITH_ACCOUNT_NUMBER',
+    bankName: 'Moniepoint MFB',
+    accountName: 'Adetolu Abimbola Ogunro / Abbea body care',
+    accountNumber: '8039535605',
     branchCode: '',
   },
 };
